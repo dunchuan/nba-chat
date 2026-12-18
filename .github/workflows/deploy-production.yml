@@ -21,16 +21,16 @@ jobs:
     steps:
       - name: Configure SSH
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.VULTR_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.VULTR_KNOWN_HOSTS }}
+          SSH_PRIVATE_KEY: ${{ secrets.RACKNERD_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.RACKNERD_KNOWN_HOSTS }}
         run: |
           test -n "$SSH_PRIVATE_KEY" || {
-            echo "VULTR_SSH_PRIVATE_KEY is not configured"
+            echo "RACKNERD_SSH_PRIVATE_KEY is not configured"
             exit 1
           }
 
           test -n "$SSH_KNOWN_HOSTS" || {
-            echo "VULTR_KNOWN_HOSTS is not configured"
+            echo "RACKNERD_KNOWN_HOSTS is not configured"
             exit 1
           }
 
@@ -44,13 +44,13 @@ jobs:
             tr -d '\r' > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Deploy to Vultr
+      - name: Deploy to RackNerd
         env:
-          DEPLOY_HOST: ${{ vars.VULTR_HOST }}
-          DEPLOY_USER: ${{ vars.VULTR_USER }}
+          DEPLOY_HOST: ${{ vars.RACKNERD_HOST }}
+          DEPLOY_USER: ${{ vars.RACKNERD_USER }}
         run: |
-          : "${DEPLOY_HOST:?VULTR_HOST is not configured}"
-          : "${DEPLOY_USER:?VULTR_USER is not configured}"
+          : "${DEPLOY_HOST:?RACKNERD_HOST is not configured}"
+          : "${DEPLOY_USER:?RACKNERD_USER is not configured}"
 
           ssh \
             -o BatchMode=yes \
@@ -88,6 +88,6 @@ jobs:
 
           echo "Health check failed."
           docker compose ps
-          docker compose logs --tail=100 nba-chat
+          docker compose logs --tail=100 nba-chat-app
           exit 1
           REMOTE
