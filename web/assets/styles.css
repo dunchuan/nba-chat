@@ -143,6 +143,7 @@ h1 em { color: var(--accent); font-weight: 500; }
 .message.assistant .message-meta { grid-column: 2; }
 .message.pending { opacity: .55; }
 .message.error .message-text { color: var(--danger); }
+.generation-failed .generation-status { color: var(--danger); }
 .auth-panel { position: fixed; inset: 64px 0 0; z-index: 5; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px); }
 .auth-panel[hidden] { display: none; }
 .shell:not(.auth-ready) .app-layout > .sidebar,

@@ -700,6 +700,45 @@ function markGenerationStopped(article, threadId, answer = "") {
   text.append(actions);
 }
 
+function markGenerationFailed(article, threadId, answer = "", message = "当前 AI 服务暂时不可用，请稍后重试。") {
+  if (!article?.isConnected) return;
+  const text = article.querySelector(".message-text");
+  if (!text) return;
+  text.innerHTML = answer ? renderMarkdown(answer) : escapeHtml(message);
+  article.classList.remove("pending", "error");
+  article.classList.add("generation-failed");
+  clearPendingMessage(threadId);
+  if (text.querySelector(".generation-actions")) return;
+
+  const actions = document.createElement("div");
+  actions.className = "generation-actions";
+  const status = document.createElement("span");
+  status.className = "generation-status";
+  status.textContent = "生成失败";
+  actions.append(status);
+
+  const regenerateButton = document.createElement("button");
+  regenerateButton.type = "button";
+  regenerateButton.className = "regenerate-message";
+  regenerateButton.textContent = "重新生成";
+  regenerateButton.addEventListener("click", () => {
+    const originalMessage = [...state.messages]
+      .reverse()
+      .find((item) => item.role === "user" && item.content)?.content;
+    if (!originalMessage) return;
+    article.remove();
+    submitMessage(originalMessage, { regenerate: true });
+  });
+  actions.append(regenerateButton);
+  text.append(actions);
+}
+
+function safeChatErrorMessage(status) {
+  if (status === 429) return "当前请求较多，请稍后再试。";
+  if (status === 503) return "AI 服务暂时不可用，请稍后重试。";
+  return "当前 AI 服务暂时不可用，请稍后重试。";
+}
+
 function setAuthMode(mode) {
   state.authMode = mode === "register" && state.registrationEnabled ? "register" : "login";
   const registering = state.authMode === "register";
@@ -780,6 +819,7 @@ async function submitMessage(message, options = {}) {
   pending.classList.add("pending");
   runtime.pendingArticle = pending;
   scrollToLatest();
+  let answer = "";
 
   try {
     const response = await fetch("/api/chat", {
@@ -796,12 +836,13 @@ async function submitMessage(message, options = {}) {
       if (response.status === 409 && errorData.detail === "regenerate_unavailable") {
         throw new Error("当前消息没有可重新生成的回答。");
       }
-      throw new Error(errorData.detail || "请求失败");
+      const error = new Error(safeChatErrorMessage(response.status));
+      error.safeMessage = error.message;
+      throw error;
     }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    let answer = "";
     let metadata = {};
     let cancelled = false;
     while (true) {
@@ -822,7 +863,9 @@ async function submitMessage(message, options = {}) {
         } else if (event.type === "metadata") {
           metadata = event;
         } else if (event.type === "error") {
-          throw new Error(event.message || "请求失败");
+          const error = new Error("当前 AI 服务暂时不可用，请稍后重试。");
+          error.safeMessage = error.message;
+          throw error;
         } else if (event.type === "cancelled") {
           cancelled = true;
         }
@@ -852,9 +895,12 @@ async function submitMessage(message, options = {}) {
     }
     clearPendingMessage(threadId);
     if (runtime.pendingArticle?.isConnected) {
-      runtime.pendingArticle.querySelector(".message-text").textContent = error.message;
-      runtime.pendingArticle.classList.remove("pending");
-      runtime.pendingArticle.classList.add("error");
+      markGenerationFailed(
+        runtime.pendingArticle,
+        threadId,
+        answer,
+        error.safeMessage || "当前 AI 服务暂时不可用，请稍后重试。"
+      );
     }
   } finally {
     runtime.busy = false;
