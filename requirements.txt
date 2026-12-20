@@ -10,3 +10,4 @@ nba_api>=1.11,<2
 curl_cffi>=0.11,<1
 psycopg[binary]>=3.2,<4
 psycopg-pool>=3.2,<4
+redis>=6,<7

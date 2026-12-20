@@ -127,6 +127,16 @@ async def lifespan(application: FastAPI):
     """Run backend monitoring without blocking the first HTML response."""
     global _monitor_task, graph, _checkpointer_owner
     init_connection_pool()
+    application.state.presence = None
+    if url := os.getenv("REDIS_URL"):
+        from redis.asyncio import Redis
+
+        try:
+            application.state.presence = Redis.from_url(
+                url, socket_connect_timeout=2, socket_timeout=2
+            )
+        except ValueError:
+            logging.warning("Invalid REDIS_URL, online count unavailable")
     _monitor_task = asyncio.create_task(_monitor_backend(application))
     try:
         yield
@@ -136,6 +146,8 @@ async def lifespan(application: FastAPI):
             await asyncio.gather(_monitor_task, return_exceptions=True)
         await _close_backend(application)
         close_connection_pool()
+        if application.state.presence is not None:
+            await application.state.presence.aclose()
 
 
 app = FastAPI(title="NBA Chat", version="1.0.0", lifespan=lifespan)
@@ -478,6 +490,34 @@ async def login(credentials: Credentials, request: Request, response: Response):
 async def me(nba_session: str | None = Cookie(default=None)):
     _ensure_backend_ready()
     return require_user(nba_session)
+
+
+PRESENCE_KEY = "nba-chat:presence:users"
+PRESENCE_WINDOW = 90
+
+
+@app.post("/api/presence/heartbeat")
+async def heartbeat(request: Request, nba_session: str | None = Cookie(default=None)):
+    if not AUTH_REQUIRED:
+        raise HTTPException(status_code=401, detail="请先登录")
+    user = await asyncio.to_thread(require_user, nba_session)
+    client = request.app.state.presence
+    if client is None:
+        raise HTTPException(status_code=503, detail="在线人数暂不可用")
+
+    from redis.exceptions import RedisError
+
+    now = time.time()
+    try:
+        async with client.pipeline(transaction=True) as pipe:
+            pipe.zadd(PRESENCE_KEY, {str(user["id"]): now}, gt=True)
+            pipe.zremrangebyscore(PRESENCE_KEY, "-inf", now - PRESENCE_WINDOW)
+            pipe.expire(PRESENCE_KEY, PRESENCE_WINDOW)
+            pipe.zcard(PRESENCE_KEY)
+            results = await asyncio.wait_for(pipe.execute(), timeout=3)
+    except (RedisError, OSError, asyncio.TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail="在线人数暂不可用") from exc
+    return {"online_count": results[-1]}
 
 
 @app.post("/api/auth/logout")

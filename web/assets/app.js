@@ -171,6 +171,41 @@ function isAppReady() {
   return state.authStatus === "authenticated" || state.authStatus === "anonymous";
 }
 
+const onlineCount = document.querySelector("#online-count");
+let heartbeatTimer;
+let heartbeatRequest;
+
+async function sendHeartbeat() {
+  if (!isAuthenticated() || heartbeatRequest) return;
+  const controller = new AbortController();
+  heartbeatRequest = controller;
+  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch("/api/presence/heartbeat", {
+      method: "POST",
+      signal: controller.signal,
+    });
+    if (heartbeatRequest !== controller) return;
+    if (response.status === 401) {
+      showAuth("login", false);
+      return;
+    }
+    if (!response.ok) throw new Error("Heartbeat failed");
+    const { online_count } = await response.json();
+    if (heartbeatRequest === controller) onlineCount.textContent = `${online_count} 人在线`;
+  } catch {
+    if (heartbeatRequest === controller) onlineCount.textContent = "在线暂不可用";
+  } finally {
+    window.clearTimeout(timeout);
+    if (heartbeatRequest === controller) heartbeatRequest = null;
+  }
+}
+
+window.addEventListener("online", sendHeartbeat);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") sendHeartbeat();
+});
+
 function applyAuthState(status, user = null) {
   state.authStatus = status;
   state.user = user;
@@ -180,6 +215,14 @@ function applyAuthState(status, user = null) {
   authPanel.hidden = appReady;
   accountActions.hidden = !authenticated;
   accountUsername.textContent = authenticated ? user.username : "";
+  window.clearInterval(heartbeatTimer);
+  heartbeatRequest?.abort();
+  heartbeatRequest = null;
+  onlineCount.textContent = "在线 —";
+  if (authenticated) {
+    sendHeartbeat();
+    heartbeatTimer = window.setInterval(sendHeartbeat, 30000);
+  }
   updateSidebarControls();
 }
 

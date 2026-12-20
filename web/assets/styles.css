@@ -60,6 +60,8 @@ button { cursor: pointer; }
 .account-actions { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
 .topbar-actions .account-actions { margin-left: 0; }
 .account-actions[hidden] { display: none; }
+.account-summary { display: grid; gap: 2px; }
+#online-count { color: #c2cbd6; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .account-username { color: rgba(255,255,255,.92); font-size: 15px; font-weight: 700; white-space: nowrap; }
 .logout-button { padding: 9px 15px; border: 1px solid rgba(255,255,255,.65); border-radius: 4px; background: transparent; color: #fff; font-size: 14px; font-weight: 750; letter-spacing: .02em; white-space: nowrap; }
 .logout-button:hover { border-color: #ffffff; background: #ffffff; color: var(--accent); }

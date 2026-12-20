@@ -6,7 +6,7 @@
     <meta name="description" content="NBA Chat：面向中文球迷的 NBA 智能问答助手" />
     <title>NBA Chat · NBA 智能问答助手</title>
     <link rel="icon" type="image/x-icon" href="/assets/nba-favicon.ico" />
-    <link rel="stylesheet" href="/assets/styles.css?v=62" />
+    <link rel="stylesheet" href="/assets/styles.css?v=63" />
   </head>
   <body>
     <div class="shell">
@@ -22,7 +22,10 @@
             <span class="theme-toggle-label">深夜模式</span>
           </button>
           <div class="account-actions" id="account-actions" hidden>
-            <span class="account-username" id="account-username"></span>
+            <div class="account-summary">
+              <span class="account-username" id="account-username"></span>
+              <span id="online-count" title="最近 90 秒内有心跳的登录用户">在线 —</span>
+            </div>
             <button class="logout-button" id="logout-button" type="button">退出登录</button>
           </div>
         </div>
@@ -136,6 +139,6 @@
       <div class="app-notice" id="app-notice" role="status" aria-live="polite" hidden></div>
 
     </div>
-    <script src="/assets/app.js?v=66" defer></script>
+    <script src="/assets/app.js?v=67" defer></script>
   </body>
 </html>
