@@ -1,19 +1,6 @@
 services:
-  nba-chat-app:
-    build: .
-    image: nba-chat-app:latest
-    container_name: nba-chat-app
-    depends_on:
-      nba-chat-db:
-        condition: service_healthy
-    env_file:
-      - .env
-    ports:
-      - "8000:8000"
-    restart: unless-stopped
-
   nba-chat-db:
-    image: postgres:16
+    image: postgres:16.16
     container_name: nba-chat-db
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
@@ -26,6 +13,51 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  nba-chat-redis:
+    image: redis:8.12.2-alpine
+    container_name: nba-chat-redis
+    command:
+      - redis-server
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-128mb}
+      - --maxmemory-policy
+      - ${REDIS_MAXMEMORY_POLICY:-allkeys-lru}
+      - --save
+      - ""
+      - --appendonly
+      - ${REDIS_APPENDONLY:-no}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  nba-chat-app:
+    build: .
+    image: nba-chat-app:latest
+    container_name: nba-chat-app
+    depends_on:
+      nba-chat-db:
+        condition: service_healthy
+      nba-chat-redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    ports:
+      - "8000:8000"
     restart: unless-stopped
 
 volumes:
